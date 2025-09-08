@@ -1,19 +1,14 @@
 name: CI
 
-on: 
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+on: push
 
 env:
   CARGO_TERM_COLOR: always
 
-jobs:    
-    
+jobs:
   build:
     name: Build ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: puzl-ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -28,41 +23,42 @@ jobs:
             packages: gcc-aarch64-linux-gnu
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
+      - name: Checkout
+        uses: actions/checkout@v3
 
-    - name: Install system tools
-      run: |
-        sudo apt update
-        sudo apt install -y clang lld libbpf-dev ${{ matrix.packages }}
+      - name: Install system tools
+        run: |
+          sudo apt update
+          sudo apt install -y clang lld libbpf-dev ${{ matrix.packages }}
 
     # we need to fetch rust deps first to speed up cargo xtask
-    - name: Cache Rust dependencies
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cargo
-          ~/.rustup
-          target
-        key: ${{ runner.os }}-${{ matrix.arch }}-rust-${{ hashFiles('**/Cargo.lock', '**/.github/workflows/ci.yml') }}
+      - name: Cache Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            target
+          key: ${{ runner.os }}-${{ matrix.arch }}-rust-${{ 
+            hashFiles('**/Cargo.lock', '**/.github/workflows/ci.yml') }}
 
-    - name: Run clippy on full project
-      run: cargo xtask clippy -- --workspace -- -D warnings
+      - name: Run clippy on full project
+        run: cargo xtask clippy -- --workspace -- -D warnings
 
-    - name: Install bpf-linker
-      run: cargo install bpf-linker
+      - name: Install bpf-linker
+        run: cargo install bpf-linker
 
-    - name: Build (eBPF and userland)
-      env: 
-        CC: ${{ matrix.arch == 'aarch64' && 'aarch64-linux-gnu-gcc' || '' }}
-        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-      run: cargo xtask build --release --target=${{ matrix.target }}
+      - name: Build (eBPF and userland)
+        env:
+          CC: ${{ matrix.arch == 'aarch64' && 'aarch64-linux-gnu-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: cargo xtask build --release --target=${{ matrix.target }}
 
   tests:
     needs: build
-    
+
     name: Testing on ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: puzl-ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -75,55 +71,57 @@ jobs:
             packages: qemu-system-arm gcc-aarch64-linux-gnu
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
-      
-    - name: Install system tools
-      run: |
-        sudo apt update
-        sudo apt install -y ${{ matrix.packages }} libbpf-dev
-        
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Install system tools
+        run: |
+          sudo apt update
+          sudo apt install -y ${{ matrix.packages }} libbpf-dev
+
     # we need to fetch rust deps first to speed up cargo xtask
-    - name: Cache Rust dependencies
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cargo
-          ~/.rustup
-          target
-        key: ${{ runner.os }}-${{ matrix.arch }}-rust-${{ hashFiles('**/Cargo.lock', '**/.github/workflows/ci.yml') }}
-      
-    - name: Set kernel cache key
-      run: echo "KERNEL_CACHE_KEY=cache-vmlinuz-${{ matrix.arch }}-cache-$(date +%Y-%m-%d)" >> $GITHUB_ENV
+      - name: Cache Rust dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            target
+          key: ${{ runner.os }}-${{ matrix.arch }}-rust-${{ 
+            hashFiles('**/Cargo.lock', '**/.github/workflows/ci.yml') }}
 
-    - name: Cache Linux Kernels
-      uses: actions/cache@v4
-      with:
-        path: cache
-        key: ${{ env.KERNEL_CACHE_KEY }}
+      - name: Set kernel cache key
+        run: echo "KERNEL_CACHE_KEY=cache-vmlinuz-${{ matrix.arch 
+          }}-cache-$(date +%Y-%m-%d)" >> $GITHUB_ENV
 
-    - name: Linux Kernel LTS 5.4
-      env:
-        ARCH: ${{ matrix.arch }}
-      run: ./scripts/ci/test_kernel.sh 5.4
-      
-    - name: Linux Kernel LTS 5.10
-      env:
-        ARCH: ${{ matrix.arch }}
-      run: ./scripts/ci/test_kernel.sh 5.10
+      - name: Cache Linux Kernels
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: ${{ env.KERNEL_CACHE_KEY }}
 
-    - name: Linux Kernel LTS 5.15
-      env:
-        ARCH: ${{ matrix.arch }}
-      run: ./scripts/ci/test_kernel.sh 5.15
+      - name: Linux Kernel LTS 5.4
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/ci/test_kernel.sh 5.4
 
-    - name: Linux Kernel LTS 6.1
-      env:
-        ARCH: ${{ matrix.arch }}
-      run: ./scripts/ci/test_kernel.sh 6.1
+      - name: Linux Kernel LTS 5.10
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/ci/test_kernel.sh 5.10
 
-    - name: Linux Kernel LTS 6.6
-      env:
-        ARCH: ${{ matrix.arch }}
-      run: ./scripts/ci/test_kernel.sh 6.6
+      - name: Linux Kernel LTS 5.15
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/ci/test_kernel.sh 5.15
+
+      - name: Linux Kernel LTS 6.1
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/ci/test_kernel.sh 6.1
+
+      - name: Linux Kernel LTS 6.6
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./scripts/ci/test_kernel.sh 6.6
 
